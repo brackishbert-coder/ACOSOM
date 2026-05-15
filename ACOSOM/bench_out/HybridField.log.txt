@@ -1,0 +1,14 @@
+[iter    1/500] mode=hybrid best=1013.4481 avg=1186.7451 gamma=0.300
+[iter   50/500] mode=hybrid best=800.9071 avg=936.7715 gamma=0.300
+[iter  100/500] mode=hybrid best=800.9071 avg=935.6677 gamma=0.300
+[iter  150/500] mode=hybrid best=800.9071 avg=927.9769 gamma=0.300
+[iter  200/500] mode=hybrid best=800.9071 avg=927.6078 gamma=0.300
+[iter  250/500] mode=hybrid best=800.9071 avg=921.2883 gamma=0.300
+[iter  300/500] mode=hybrid best=800.9071 avg=936.1039 gamma=0.300
+[iter  350/500] mode=hybrid best=800.9071 avg=932.6425 gamma=0.300
+[iter  400/500] mode=hybrid best=800.9071 avg=931.4849 gamma=0.300
+[iter  450/500] mode=hybrid best=800.9071 avg=931.6084 gamma=0.300
+[iter  500/500] mode=hybrid best=800.9071 avg=923.5264 gamma=0.300
+FINAL best length: 800.907112
+Best tour: [10, 66, 13, 67, 6, 76, 26, 42, 86, 80, 51, 43, 93, 79, 5, 24, 40, 68, 14, 16, 58, 28, 71, 64, 30, 2, 85, 94, 92, 98, 11, 91, 54, 84, 4, 20, 53, 56, 39, 70, 0, 62, 96, 73, 32, 37, 17, 57, 29, 27, 75, 63, 15, 22, 44, 3, 1, 23, 78, 48, 77, 12, 36, 49, 74, 9, 7, 46, 52, 95, 97, 59, 50, 88, 61, 8, 31, 47, 69, 21, 65, 25, 60, 90, 83, 19, 87, 33, 45, 18, 81, 35, 99, 55, 89, 82, 34, 41, 72, 38]
+SOM decoded length (same cities): 802.447124

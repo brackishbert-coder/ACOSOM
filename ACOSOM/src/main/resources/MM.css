@@ -1,0 +1,154 @@
+/*
+ * BenchAllFxApp — Midnight Manuscript Theme
+ * Deep wine research · Romantic intensity · Intellectual gold accents
+ */
+
+/* ── Root ───────────────────────────────────────────────────── */
+.root {
+    -fx-base:             #140C12;
+    -fx-background:       #140C12;
+    -fx-control-inner-background: #1C1119;
+    -fx-background-color: #140C12;
+
+    -fx-font-family: "JetBrains Mono", "Fira Code", "Consolas", monospace;
+    -fx-font-size: 12px;
+
+    -fx-text-fill: #E8DDE5;
+    -fx-accent: #B33A5C;
+}
+
+/* ── Labels ─────────────────────────────────────────────────── */
+.label {
+    -fx-text-fill: #C5A8BA;
+    -fx-font-size: 11px;
+    -fx-letter-spacing: 0.04em;
+}
+
+.label:bold, VBox > .label:first-child {
+    -fx-text-fill: #C9A227;
+    -fx-font-weight: bold;
+}
+
+/* ── Buttons ────────────────────────────────────────────────── */
+.button {
+    -fx-background-color:  #21141D;
+    -fx-text-fill:         #E8DDE5;
+    -fx-border-color:      #3A1E2A;
+    -fx-border-width:      1px;
+    -fx-border-radius:     4px;
+    -fx-background-radius: 4px;
+    -fx-padding:           6px 14px;
+    -fx-cursor:            hand;
+}
+
+.button:hover {
+    -fx-background-color: #2A1822;
+    -fx-border-color:     #B33A5C;
+    -fx-text-fill:        #FFFFFF;
+}
+
+.button:pressed {
+    -fx-background-color: #7A1F3A;
+    -fx-border-color:     #C9A227;
+}
+
+.button#runBtn, .button:default {
+    -fx-background-color: linear-gradient(to bottom, #7A1F3A, #5C162C);
+    -fx-border-color:     #C9A227;
+    -fx-text-fill:        #FFFFFF;
+    -fx-font-weight: bold;
+}
+
+/* ── Text Fields ───────────────────────────────────────────── */
+.text-field {
+    -fx-background-color:  #1C1119;
+    -fx-border-color:      #3A1E2A;
+    -fx-border-width:      1px;
+    -fx-border-radius:     3px;
+    -fx-background-radius: 3px;
+    -fx-text-fill:         #E8DDE5;
+    -fx-prompt-text-fill:  #8A6A7C;
+}
+
+.text-field:focused {
+    -fx-border-color: #B33A5C;
+    -fx-effect: dropshadow(gaussian, rgba(179,58,92,0.35), 8, 0, 0, 0);
+}
+
+/* ── TextArea (Log) ────────────────────────────────────────── */
+.text-area {
+    -fx-background-color:  #120A10;
+    -fx-border-color:      #3A1E2A;
+    -fx-font-size:         11px;
+    -fx-text-fill:         #D9C7D3;
+    -fx-control-inner-background: #120A10;
+}
+
+.text-area:focused {
+    -fx-border-color: #B33A5C;
+}
+
+/* ── TableView ─────────────────────────────────────────────── */
+.table-view {
+    -fx-background-color: #140C12;
+    -fx-border-color:     #3A1E2A;
+}
+
+.table-view .column-header-background {
+    -fx-background-color: #1C1119;
+}
+
+.table-view .column-header .label {
+    -fx-text-fill:   #C9A227;
+    -fx-font-weight: bold;
+}
+
+.table-row-cell {
+    -fx-background-color: #140C12;
+}
+
+.table-row-cell:odd {
+    -fx-background-color: #1A0F16;
+}
+
+.table-row-cell:selected {
+    -fx-background-color: #5C162C;
+}
+
+.table-row-cell .table-cell {
+    -fx-text-fill: #E8DDE5;
+}
+
+/* ── Progress Bar ───────────────────────────────────────────── */
+.progress-bar {
+    -fx-background-color: #1C1119;
+    -fx-border-color:     #3A1E2A;
+}
+
+.progress-bar > .bar {
+    -fx-background-color: linear-gradient(to right, #7A1F3A, #C9A227);
+    -fx-effect: dropshadow(gaussian, rgba(201,162,39,0.4), 6, 0, 0, 0);
+}
+
+/* ── ComboBox ───────────────────────────────────────────────── */
+.combo-box {
+    -fx-background-color:  #1C1119;
+    -fx-border-color:      #3A1E2A;
+}
+
+.combo-box-popup .list-view {
+    -fx-background-color: #1C1119;
+    -fx-border-color:     #B33A5C;
+}
+
+.combo-box-popup .list-cell:selected {
+    -fx-background-color: #7A1F3A;
+    -fx-text-fill:        #FFFFFF;
+}
+
+/* ── Tooltip ───────────────────────────────────────────────── */
+.tooltip {
+    -fx-background-color: #1C1119;
+    -fx-text-fill:        #E8DDE5;
+    -fx-border-color:     #C9A227;
+}

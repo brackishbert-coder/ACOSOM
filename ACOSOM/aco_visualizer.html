@@ -1,0 +1,826 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>TSP Visualizer</title>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
+
+  <style>
+    :root{
+      --bg:#0a0e27;
+      --panel:#101741;
+      --ink:#e6e8ff;
+      --muted:#aab0df;
+      --accent:#16c79a;
+      --warn:#e63946;
+      --line:#26306a;
+    }
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background:var(--bg);
+      color:var(--ink);
+    }
+    #app{
+      max-width:1200px;
+      margin:0 auto;
+      padding:16px;
+      box-sizing:border-box;
+    }
+    #topbar{
+      display:flex;
+      gap:12px;
+      align-items:flex-start;
+      justify-content:space-between;
+      flex-wrap:wrap;
+      padding:12px;
+      border:1px solid var(--line);
+      background:var(--panel);
+      border-radius:10px;
+    }
+    #controls{
+      display:flex;
+      gap:8px;
+      flex-wrap:wrap;
+      align-items:center;
+    }
+    button{
+      background:#0f1a4a;
+      border:1px solid var(--line);
+      color:var(--ink);
+      padding:8px 10px;
+      border-radius:8px;
+      cursor:pointer;
+    }
+    button:disabled{opacity:0.4; cursor:not-allowed;}
+    input[type="range"]{width:160px;}
+
+    #runSelect{
+      margin-left:6px;
+      background:#0f1a4a;
+      color:var(--ink);
+      border:1px solid var(--line);
+      border-radius:8px;
+      padding:5px 8px;
+      font-size:12px;
+      outline:none;
+    }
+
+    #info{
+      display:flex;
+      gap:14px;
+      flex-wrap:wrap;
+      align-items:center;
+      color:var(--muted);
+      font-size:14px;
+    }
+    .kv b{color:var(--ink); font-weight:600;}
+    #grid{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:12px;
+      margin-top:12px;
+    }
+    .card{
+      border:1px solid var(--line);
+      background:var(--panel);
+      border-radius:10px;
+      padding:10px;
+      box-sizing:border-box;
+    }
+    .card h3{
+      margin:0 0 8px 0;
+      font-size:14px;
+      color:var(--muted);
+      font-weight:600;
+      letter-spacing:.2px;
+    }
+    canvas{display:block; width:100%; height:auto; border-radius:8px; background:#070b1f;}
+    #timelineWrap{
+      margin-top:12px;
+      padding:10px;
+    }
+    #timelineCanvas{
+      height:120px;
+      cursor:pointer;
+    }
+
+    /* Lower runner plot */
+    #epochWrap{
+      margin-top:12px;
+      padding:10px;
+    }
+    #epochCanvas{
+      height:180px;
+    }
+
+    #status{
+      margin-top:10px;
+      font-size:13px;
+      color:var(--muted);
+      white-space:pre-wrap;
+    }
+    .pill{
+      display:inline-block;
+      padding:2px 8px;
+      border-radius:999px;
+      border:1px solid var(--line);
+      background:#0f1a4a;
+      color:var(--muted);
+      font-size:12px;
+    }
+  </style>
+</head>
+
+<body>
+<div id="app">
+  <div id="topbar">
+    <div id="controls">
+      <button id="playBtn">▶ Play</button>
+      <button id="pauseBtn" disabled>⏸ Pause</button>
+      <button id="stepBackBtn">⏮</button>
+      <button id="stepForwardBtn">⏭</button>
+      <button id="resetBtn">↺ Reset</button>
+
+      <label class="pill">Speed
+        <input id="speedSlider" type="range" min="1" max="60" value="12" />
+        <span id="speedLabel">12</span>x
+      </label>
+
+      <label class="pill">Run
+        <select id="runSelect">
+          <option value="">(loading…)</option>
+        </select>
+      </label>
+
+      <span class="pill">Dir: <span id="dirLabel">-</span></span>
+      <span class="pill">Phero scale: <span id="scaleLabel">-</span></span>
+    </div>
+
+    <div id="info">
+      <span class="kv">Iter: <b id="iterationLabel">-</b></span>
+      <span class="kv">Best: <b id="bestLengthLabel">-</b></span>
+      <span class="kv">Avg: <b id="avgLengthLabel">-</b></span>
+      <span class="kv">Δ Best: <b id="improvementLabel">-</b></span>
+    </div>
+  </div>
+
+  <div id="grid">
+    <div class="card">
+      <h3>Main View: Cities + Best Tour + Pheromone edges</h3>
+      <canvas id="mainCanvas"></canvas>
+    </div>
+    <div class="card">
+      <h3>Pheromone View (matrix or sparse edges)</h3>
+      <canvas id="pheromoneCanvas"></canvas>
+    </div>
+  </div>
+
+  <div class="card" id="timelineWrap">
+    <h3>Convergence Timeline (click to jump)</h3>
+    <canvas id="timelineCanvas"></canvas>
+  </div>
+
+  <div class="card" id="epochWrap">
+    <h3>Epoch / Runner Trace (optional)</h3>
+    <canvas id="epochCanvas"></canvas>
+  </div>
+
+  <div id="status"></div>
+</div>
+
+<script>
+/**
+ * Expects:
+ *  - viz_data/index.json
+ *  - viz_data/<runId>/metadata.json
+ *  - viz_data/<runId>/summary.json
+ *  - viz_data/<runId>/snapshots/snapshot_00000.json(.gz) ...
+ */
+
+const qs = new URLSearchParams(location.search);
+const RUN_ID = qs.get('dir') || 'species';
+const VIZ_BASE = 'viz_data';
+const DATA_DIR = `${VIZ_BASE}/${RUN_ID}`;  // ✅ FIXED
+document.getElementById('dirLabel').textContent = RUN_ID;
+
+let metadata = null;
+let cities = [];
+let summary = null;
+
+let snapshotCount = 0;
+let compressed = false;
+let currentIndex = 0;
+let playing = false;
+let timer = null;
+
+const cache = new Map();
+const bestSeries = [];
+let bestMin = 0, bestMax = 1;
+
+let EDGE_VMAX = null;
+
+// -------------------------- DOM --------------------------
+const mainCanvas = document.getElementById('mainCanvas');
+const mainCtx = mainCanvas.getContext('2d');
+const pherCanvas = document.getElementById('pheromoneCanvas');
+const pherCtx = pherCanvas.getContext('2d');
+
+const timelineCanvas = document.getElementById('timelineCanvas');
+const timelineCtx = timelineCanvas.getContext('2d');
+
+const epochCanvas = document.getElementById('epochCanvas');
+const epochCtx = epochCanvas.getContext('2d');
+
+const playBtn = document.getElementById('playBtn');
+const pauseBtn = document.getElementById('pauseBtn');
+const stepBackBtn = document.getElementById('stepBackBtn');
+const stepForwardBtn = document.getElementById('stepForwardBtn');
+const resetBtn = document.getElementById('resetBtn');
+const speedSlider = document.getElementById('speedSlider');
+const speedLabel = document.getElementById('speedLabel');
+const runSelect = document.getElementById('runSelect');
+
+const iterationLabel = document.getElementById('iterationLabel');
+const bestLengthLabel = document.getElementById('bestLengthLabel');
+const avgLengthLabel = document.getElementById('avgLengthLabel');
+const improvementLabel = document.getElementById('improvementLabel');
+const statusEl = document.getElementById('status');
+const scaleLabel = document.getElementById('scaleLabel');
+
+speedLabel.textContent = speedSlider.value;
+
+// -------------------------- Helpers --------------------------
+function logStatus(msg) { statusEl.textContent = msg; }
+function pad5(n){ return String(n).padStart(5, '0'); }
+function clamp(x, a, b){ return Math.max(a, Math.min(b, x)); }
+
+function setQueryDir(newRunId) {
+  const u = new URL(location.href);
+  u.searchParams.set('dir', newRunId);
+  location.href = u.toString();
+}
+
+function resizeCanvasToDisplaySize(canvas, cssHeight = null) {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const cssW = Math.max(1, Math.floor(rect.width));
+  const cssH = Math.max(1, Math.floor(cssHeight ?? rect.height));
+  const pxW = Math.floor(cssW * dpr);
+  const pxH = Math.floor(cssH * dpr);
+  if (canvas.width !== pxW || canvas.height !== pxH) {
+    canvas.width = pxW; canvas.height = pxH;
+    return true;
+  }
+  return false;
+}
+
+function fmt(x){
+  if (typeof x !== 'number' || !isFinite(x)) return '-';
+  return x.toFixed(4);
+}
+
+function computeBoundsFromCities(citiesArr) {
+  let minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity;
+  for (const c of citiesArr) {
+    const x = c[0], y = c[1];
+    if (!isFinite(x) || !isFinite(y)) continue;
+    minx = Math.min(minx, x); maxx = Math.max(maxx, x);
+    miny = Math.min(miny, y); maxy = Math.max(maxy, y);
+  }
+  if (!isFinite(minx) || !isFinite(maxx) || maxx === minx) { minx = 0; maxx = 1; }
+  if (!isFinite(miny) || !isFinite(maxy) || maxy === miny) { miny = 0; maxy = 1; }
+  return {minx, maxx, miny, maxy};
+}
+
+function makeProjector(canvas, citiesArr, padding = 18) {
+  const {minx, maxx, miny, maxy} = computeBoundsFromCities(citiesArr);
+  const w = canvas.width, h = canvas.height;
+  const dx = (maxx - minx), dy = (maxy - miny);
+  const sx = (w - 2 * padding) / dx;
+  const sy = (h - 2 * padding) / dy;
+  const s = Math.min(sx, sy);
+  const cx = (minx + maxx) / 2;
+  const cy = (miny + maxy) / 2;
+  const ox = w / 2;
+  const oy = h / 2;
+  return (x, y) => {
+    const px = ox + (x - cx) * s;
+    const py = oy + (y - cy) * s;
+    return [px, py];
+  };
+}
+
+async function fetchJson(url) {
+  const r = await fetch(url, { cache: "no-store" });
+  if (!r.ok) throw new Error(`HTTP ${r.status} for ${url}`);
+  return await r.json();
+}
+
+async function fetchSnapshot(index) {
+  if (cache.has(index)) return cache.get(index);
+
+  const base = `${DATA_DIR}/snapshots/snapshot_${pad5(index)}.json`;
+  if (!compressed) {
+    const snap = await fetchJson(base);
+    cache.set(index, snap);
+    return snap;
+  }
+  const gzUrl = base + '.gz';
+  const r = await fetch(gzUrl, { cache: "no-store" });
+  if (!r.ok) throw new Error(`HTTP ${r.status} for ${gzUrl}`);
+  const buf = await r.arrayBuffer();
+  const text = pako.ungzip(new Uint8Array(buf), { to: 'string' });
+  const snap = JSON.parse(text);
+  cache.set(index, snap);
+  return snap;
+}
+
+function extractPheromone(snapshot) {
+  if (snapshot.pheromone_edges && Array.isArray(snapshot.pheromone_edges)) return { kind: 'edges', value: snapshot.pheromone_edges };
+  if (snapshot.pheromone && Array.isArray(snapshot.pheromone)) {
+    if (Array.isArray(snapshot.pheromone[0]) && snapshot.pheromone[0].length === 3) return { kind: 'edges', value: snapshot.pheromone };
+    return { kind: 'matrix', value: snapshot.pheromone };
+  }
+  return { kind: 'none', value: null };
+}
+
+// Optional epoch-series extraction for “lower runner”
+function extractEpochSeries(snapshot) {
+  return snapshot.epoch_series || snapshot.epochSeries || snapshot.som_trace || snapshot.somTrace || null;
+}
+
+// -------------------------- Rendering --------------------------
+function clear(ctx, canvas) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#070b1f';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+}
+
+function drawCities(ctx, proj, citiesArr) {
+  ctx.fillStyle = '#c9d0ff';
+  for (const c of citiesArr) {
+    const x = c[0], y = c[1];
+    if (!isFinite(x) || !isFinite(y)) continue;
+    const [px, py] = proj(x, y);
+    ctx.beginPath();
+    ctx.arc(px, py, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawTour(ctx, proj, citiesArr, tour, strokeStyle, lineWidth) {
+  if (!tour || !Array.isArray(tour) || tour.length < 2) return;
+  ctx.strokeStyle = strokeStyle;
+  ctx.lineWidth = lineWidth;
+  ctx.beginPath();
+  for (let i = 0; i < tour.length; i++) {
+    const idx = tour[i];
+    const c = citiesArr[idx];
+    if (!c) continue;
+    const [px, py] = proj(c[0], c[1]);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  const c0 = citiesArr[tour[0]];
+  if (c0) {
+    const [px0, py0] = proj(c0[0], c0[1]);
+    ctx.lineTo(px0, py0);
+  }
+  ctx.stroke();
+}
+
+function drawPheromoneEdges(ctx, proj, citiesArr, edges) {
+  if (!edges || edges.length === 0) return;
+
+  const vmax = EDGE_VMAX || 1;
+
+  const sorted = edges
+    .filter(e => e && e.length >= 3 && e[0] !== e[1])
+    .sort((A, B) => (B[2] || 0) - (A[2] || 0));
+
+  // Avoid canvas saturation: draw only strongest fraction
+  const KEEP_FRACTION = 0.12;
+  const keepCount = Math.max(0, Math.floor(sorted.length * KEEP_FRACTION));
+  const toDraw = sorted.slice(0, keepCount);
+
+  const seen = new Set();
+  for (const [i, j, sInt] of toDraw) {
+    const a = citiesArr[i], b = citiesArr[j];
+    if (!a || !b) continue;
+
+    const key = (i < j) ? `${i}:${j}` : `${j}:${i}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    let alpha = Math.log1p(Math.max(0, sInt)) / Math.log1p(Math.max(1, vmax));
+    alpha = Math.max(0.02, Math.min(1, alpha));
+    alpha *= 0.9;
+
+    const width = 0.8 + 2.5 * alpha;
+
+    ctx.strokeStyle = `rgba(22,199,154,${alpha})`;
+    ctx.lineWidth = width;
+
+    const [x1, y1] = proj(a[0], a[1]);
+    const [x2, y2] = proj(b[0], b[1]);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+}
+
+function drawPheromoneMatrix(ctx, canvas, matrix) {
+  const n = matrix.length;
+  if (n === 0) return;
+
+  let denom = null;
+  const cfg = (metadata && metadata.config) ? metadata.config : null;
+  if (cfg && typeof cfg.tauMax === 'number' && isFinite(cfg.tauMax) && cfg.tauMax > 0) denom = cfg.tauMax;
+
+  if (!denom) {
+    let maxV = 0;
+    for (const row of matrix) for (const v of row) if (typeof v === 'number' && isFinite(v)) maxV = Math.max(maxV, v);
+    denom = (maxV > 0) ? maxV : 1;
+  }
+
+  const w = canvas.width, h = canvas.height;
+  const cell = Math.max(1, Math.floor(Math.min(w, h) / n));
+  const ox = Math.floor((w - cell * n) / 2);
+  const oy = Math.floor((h - cell * n) / 2);
+
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      const v = matrix[i][j];
+      const t = clamp((v || 0) / denom, 0, 1);
+      const a = 0.02 + 0.90 * (Math.log1p(9 * t) / Math.log1p(9));
+      ctx.fillStyle = `rgba(22,199,154,${a})`;
+      ctx.fillRect(ox + j * cell, oy + i * cell, cell, cell);
+    }
+  }
+}
+
+function renderTimelineMarker(index) {
+  const w = timelineCanvas.width, h = timelineCanvas.height;
+  const margin = 22;
+  const gw = w - 2 * margin;
+  if (snapshotCount <= 1) return;
+  const x = margin + (index / (snapshotCount - 1)) * gw;
+  timelineCtx.strokeStyle = '#e63946';
+  timelineCtx.lineWidth = 2;
+  timelineCtx.beginPath();
+  timelineCtx.moveTo(x, margin);
+  timelineCtx.lineTo(x, h - margin);
+  timelineCtx.stroke();
+}
+
+function renderTimeline() {
+  clear(timelineCtx, timelineCanvas);
+
+  const w = timelineCanvas.width, h = timelineCanvas.height;
+  const margin = 22;
+  const gw = w - 2 * margin;
+  const gh = h - 2 * margin;
+
+  timelineCtx.strokeStyle = '#26306a';
+  timelineCtx.lineWidth = 1;
+  timelineCtx.beginPath();
+  timelineCtx.moveTo(margin, margin);
+  timelineCtx.lineTo(margin, h - margin);
+  timelineCtx.lineTo(w - margin, h - margin);
+  timelineCtx.stroke();
+
+  if (snapshotCount <= 1) return;
+
+  timelineCtx.strokeStyle = '#16c79a';
+  timelineCtx.lineWidth = 2;
+  timelineCtx.beginPath();
+  for (let i = 0; i < snapshotCount; i++) {
+    const x = margin + (i / (snapshotCount - 1)) * gw;
+    const v = bestSeries[i];
+    const denom = (bestMax - bestMin);
+    const t = (typeof v === 'number' && isFinite(v) && denom > 1e-12) ? (v - bestMin) / denom : 0;
+    const y = (h - margin) - clamp(t, 0, 1) * gh;
+    if (i === 0) timelineCtx.moveTo(x, y);
+    else timelineCtx.lineTo(x, y);
+  }
+  timelineCtx.stroke();
+
+  renderTimelineMarker(currentIndex);
+}
+
+function renderEpochTrace(epochSeries) {
+  clear(epochCtx, epochCanvas);
+
+  if (!epochSeries) {
+    epochCtx.fillStyle = '#aab0df';
+    epochCtx.font = `${Math.max(12, Math.floor(epochCanvas.width / 40))}px system-ui`;
+    epochCtx.fillText('No epoch-series data in this snapshot.', 16, 30);
+    return;
+  }
+
+  // Accept either:
+  //  - { name: {x:[...], y:[...]} , ... }  (object-of-series)
+  //  - { x:[...], y:[...] }               (single series)
+  //  - [{x:..., y:...}, ...]              (points)
+  let seriesMap = null;
+
+  if (Array.isArray(epochSeries)) {
+    // points array
+    seriesMap = { trace: { points: epochSeries } };
+  } else if (epochSeries.x && epochSeries.y) {
+    seriesMap = { trace: { x: epochSeries.x, y: epochSeries.y } };
+  } else if (typeof epochSeries === 'object') {
+    seriesMap = epochSeries;
+  } else {
+    seriesMap = null;
+  }
+
+  if (!seriesMap) {
+    epochCtx.fillStyle = '#aab0df';
+    epochCtx.fillText('Epoch-series data present but unrecognized format.', 16, 30);
+    return;
+  }
+
+  // Determine bounds across all series
+  let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
+
+  function considerPoint(x, y) {
+    if (!isFinite(x) || !isFinite(y)) return;
+    xmin = Math.min(xmin, x); xmax = Math.max(xmax, x);
+    ymin = Math.min(ymin, y); ymax = Math.max(ymax, y);
+  }
+
+  for (const key of Object.keys(seriesMap)) {
+    const s = seriesMap[key];
+    if (!s) continue;
+    if (s.points && Array.isArray(s.points)) {
+      for (const p of s.points) considerPoint(p.x, p.y);
+    } else if (Array.isArray(s.x) && Array.isArray(s.y)) {
+      for (let i = 0; i < Math.min(s.x.length, s.y.length); i++) considerPoint(s.x[i], s.y[i]);
+    }
+  }
+
+  if (!isFinite(xmin) || xmin === xmax) { xmin = 0; xmax = 1; }
+  if (!isFinite(ymin) || ymin === ymax) { ymin = 0; ymax = 1; }
+
+  const w = epochCanvas.width, h = epochCanvas.height;
+  const pad = 28;
+
+  const sx = (w - 2 * pad) / (xmax - xmin);
+  const sy = (h - 2 * pad) / (ymax - ymin);
+
+  function proj(x, y) {
+    const px = pad + (x - xmin) * sx;
+    const py = h - pad - (y - ymin) * sy;
+    return [px, py];
+  }
+
+  // axes
+  epochCtx.strokeStyle = '#26306a';
+  epochCtx.lineWidth = 1;
+  epochCtx.beginPath();
+  epochCtx.moveTo(pad, pad);
+  epochCtx.lineTo(pad, h - pad);
+  epochCtx.lineTo(w - pad, h - pad);
+  epochCtx.stroke();
+
+  // draw each series in accent (no custom colors)
+  epochCtx.strokeStyle = 'rgba(22,199,154,0.95)';
+  epochCtx.lineWidth = 2;
+
+  let drewAnything = false;
+  for (const key of Object.keys(seriesMap)) {
+    const s = seriesMap[key];
+    if (!s) continue;
+
+    let pts = [];
+    if (s.points && Array.isArray(s.points)) {
+      pts = s.points.map(p => ({x:p.x, y:p.y}));
+    } else if (Array.isArray(s.x) && Array.isArray(s.y)) {
+      const n = Math.min(s.x.length, s.y.length);
+      pts = Array.from({length:n}, (_,i)=>({x:s.x[i], y:s.y[i]}));
+    } else {
+      continue;
+    }
+
+    if (pts.length < 2) continue;
+    drewAnything = true;
+
+    epochCtx.beginPath();
+    for (let i = 0; i < pts.length; i++) {
+      const [px, py] = proj(pts[i].x, pts[i].y);
+      if (i === 0) epochCtx.moveTo(px, py);
+      else epochCtx.lineTo(px, py);
+    }
+    epochCtx.stroke();
+  }
+
+  if (!drewAnything) {
+    epochCtx.fillStyle = '#aab0df';
+    epochCtx.fillText('Epoch-series format ok, but no drawable points found.', 16, 30);
+  }
+}
+
+async function render(index) {
+  index = clamp(index, 0, snapshotCount - 1);
+  currentIndex = index;
+
+  const snap = await fetchSnapshot(index);
+  if (!snap) return;
+
+  iterationLabel.textContent = (snap.iteration != null) ? snap.iteration : `#${index}`;
+  bestLengthLabel.textContent = fmt(snap.best_length);
+  avgLengthLabel.textContent = fmt(snap.avg_length);
+
+  const prev = (index > 0) ? await fetchSnapshot(index - 1) : null;
+  const d = (prev && isFinite(prev.best_length) && isFinite(snap.best_length))
+    ? (prev.best_length - snap.best_length)
+    : NaN;
+  improvementLabel.textContent = isFinite(d) ? (d >= 0 ? `+${d.toFixed(4)}` : d.toFixed(4)) : '-';
+
+  clear(mainCtx, mainCanvas);
+  const projMain = makeProjector(mainCanvas, cities, 22);
+
+  const pher = extractPheromone(snap);
+  if (pher.kind === 'edges') drawPheromoneEdges(mainCtx, projMain, cities, pher.value);
+
+  drawTour(mainCtx, projMain, cities, snap.best_tour, 'rgba(230,57,70,0.95)', 2.5);
+  drawCities(mainCtx, projMain, cities);
+
+  clear(pherCtx, pherCanvas);
+  if (pher.kind === 'matrix') {
+    drawPheromoneMatrix(pherCtx, pherCanvas, pher.value);
+  } else if (pher.kind === 'edges') {
+    const projP = makeProjector(pherCanvas, cities, 22);
+    drawPheromoneEdges(pherCtx, projP, cities, pher.value);
+    drawCities(pherCtx, projP, cities);
+  } else {
+    pherCtx.fillStyle = '#aab0df';
+    pherCtx.font = `${Math.max(12, Math.floor(pherCanvas.width / 40))}px system-ui`;
+    pherCtx.fillText('No pheromone data in this snapshot.', 16, 30);
+  }
+
+  renderTimeline();
+
+  // lower runner plot (optional)
+  const epoch = extractEpochSeries(snap);
+  renderEpochTrace(epoch);
+}
+
+// -------------------------- Playback --------------------------
+function stop() {
+  playing = false;
+  playBtn.disabled = false;
+  pauseBtn.disabled = true;
+  if (timer) { clearInterval(timer); timer = null; }
+}
+
+function start() {
+  if (playing) return;
+  playing = true;
+  playBtn.disabled = true;
+  pauseBtn.disabled = false;
+
+  const speed = parseInt(speedSlider.value, 10) || 12;
+  const delay = Math.max(10, Math.floor(1000 / speed));
+
+  timer = setInterval(async () => {
+    if (currentIndex >= snapshotCount - 1) { stop(); return; }
+    await render(currentIndex + 1);
+  }, delay);
+}
+
+// -------------------------- Init helpers --------------------------
+function deriveEdgeScaleFromConfig(meta) {
+  const cfg = meta && meta.config ? meta.config : null;
+  if (!cfg) return null;
+  if (typeof cfg.tauMax === 'number' && isFinite(cfg.tauMax) && cfg.tauMax > 0) return Math.max(1, Math.floor(cfg.tauMax * 1000));
+  return null;
+}
+function maxEdgeInEdges(edges) {
+  let m = 0;
+  if (!edges) return m;
+  for (const e of edges) if (e && e.length >= 3 && typeof e[2] === 'number' && isFinite(e[2])) m = Math.max(m, e[2]);
+  return m;
+}
+
+async function loadRunIndexAndPopulateDropdown() {
+  // loads viz_data/index.json
+  let idx = null;
+  try {
+    idx = await fetchJson(`${VIZ_BASE}/index.json`);
+  } catch (e) {
+    // fallback options (so UI still works even without manifest)
+    idx = { runs: [
+      { id: 'species', label: 'species' },
+      { id: 'aco', label: 'aco' },
+      { id: 'antSTDP', label: 'antSTDP' },
+      { id: 'hierSubset', label: 'hierSubset' },
+      { id: 'som', label: 'som' }
+    ]};
+  }
+
+  const runs = Array.isArray(idx.runs) ? idx.runs : [];
+  runSelect.innerHTML = '';
+
+  for (const r of runs) {
+    const opt = document.createElement('option');
+    opt.value = r.id;
+    opt.textContent = r.label || r.id;
+    if (r.id === RUN_ID) opt.selected = true;
+    runSelect.appendChild(opt);
+  }
+
+  runSelect.addEventListener('change', () => {
+    const v = runSelect.value;
+    if (v && v !== RUN_ID) setQueryDir(v);
+  });
+}
+
+async function init() {
+  try {
+    logStatus('Loading run list…');
+    await loadRunIndexAndPopulateDropdown();
+
+    resizeCanvasToDisplaySize(mainCanvas, 520);
+    resizeCanvasToDisplaySize(pherCanvas, 520);
+    resizeCanvasToDisplaySize(timelineCanvas, 120);
+    resizeCanvasToDisplaySize(epochCanvas, 180);
+
+    window.addEventListener('resize', async () => {
+      resizeCanvasToDisplaySize(mainCanvas, 520);
+      resizeCanvasToDisplaySize(pherCanvas, 520);
+      resizeCanvasToDisplaySize(timelineCanvas, 120);
+      resizeCanvasToDisplaySize(epochCanvas, 180);
+      await render(currentIndex);
+    });
+
+    logStatus(`Loading metadata… (${DATA_DIR})`);
+    metadata = await fetchJson(`${DATA_DIR}/metadata.json`);
+    cities = metadata.cities || [];
+    if (!Array.isArray(cities) || cities.length === 0) throw new Error('metadata.json missing cities[]');
+
+    summary = await fetchJson(`${DATA_DIR}/summary.json`);
+    snapshotCount = summary.snapshot_count || 0;
+    compressed = !!summary.compressed;
+    if (snapshotCount <= 0) throw new Error('summary.json has snapshot_count=0');
+
+    logStatus(`Loading timeline (${snapshotCount} snapshots)…`);
+    bestSeries.length = snapshotCount;
+    for (let i = 0; i < snapshotCount; i++) {
+      const s = await fetchSnapshot(i);
+      bestSeries[i] = (s && typeof s.best_length === 'number' && isFinite(s.best_length)) ? s.best_length : NaN;
+    }
+
+    const finite = bestSeries.filter(v => typeof v === 'number' && isFinite(v));
+    bestMin = finite.length ? Math.min(...finite) : 0;
+    bestMax = finite.length ? Math.max(...finite) : 1;
+    if (bestMax - bestMin < 1e-12) bestMax = bestMin + 1;
+
+    EDGE_VMAX = deriveEdgeScaleFromConfig(metadata);
+    if (!EDGE_VMAX) {
+      const s0 = await fetchSnapshot(0);
+      const p0 = extractPheromone(s0);
+      EDGE_VMAX = (p0.kind === 'edges') ? Math.max(1, maxEdgeInEdges(p0.value)) : 1000;
+    }
+    scaleLabel.textContent = String(EDGE_VMAX);
+
+    logStatus(`Ready. run=${RUN_ID} compressed=${compressed} snapshots=${snapshotCount} EDGE_VMAX=${EDGE_VMAX}`);
+    await render(0);
+
+  } catch (e) {
+    console.error(e);
+    logStatus(`ERROR: ${e.message}\n\nTip: Serve via HTTP and ensure viz_data/<run>/metadata.json exists.\nDATA_DIR=${DATA_DIR}`);
+    alert(`Failed to load visualization data:\n\n${e.message}`);
+  }
+}
+
+// -------------------------- Events --------------------------
+playBtn.addEventListener('click', start);
+pauseBtn.addEventListener('click', stop);
+stepBackBtn.addEventListener('click', async () => { stop(); await render(currentIndex - 1); });
+stepForwardBtn.addEventListener('click', async () => { stop(); await render(currentIndex + 1); });
+resetBtn.addEventListener('click', async () => { stop(); await render(0); });
+
+speedSlider.addEventListener('input', () => {
+  speedLabel.textContent = speedSlider.value;
+  if (playing) { stop(); start(); }
+});
+
+timelineCanvas.addEventListener('click', async (ev) => {
+  const rect = timelineCanvas.getBoundingClientRect();
+  const x = ev.clientX - rect.left;
+  const t = clamp(x / rect.width, 0, 1);
+  const idx = Math.round(t * (snapshotCount - 1));
+  stop();
+  await render(idx);
+});
+
+init();
+</script>
+</body>
+</html>

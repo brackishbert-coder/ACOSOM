@@ -1,0 +1,14 @@
+{
+  "runs": [
+    { "id": "Ring_Hier_SOM_Ring_Meta_reorder__n100_seed42_20260411_174350", "label": "Ring Hier SOM (n=100, seed=42) — Ring_Hier_SOM_Ring_Meta_reorder__n100_seed42_20260411_174350" },
+    { "id": "Ring_Grid_Hier_SOM_n100_seed42_20260411_174356", "label": "Ring+Grid Hier SOM (n=100, seed=42) — Ring_Grid_Hier_SOM_n100_seed42_20260411_174356" },
+    { "id": "Species_Ant_ACO_bins__n100_seed42_20260411_174347", "label": "Species Ant (ACO + bins)_n100_seed42 (n=100, seed=42) — Species_Ant_ACO_bins__n100_seed42_20260411_174347" },
+    { "id": "Honeybee_ABC__n100_seed42_20260411_174347", "label": "Honeybee (ABC)_n100_seed42 (n=100, seed=42) — Honeybee_ABC__n100_seed42_20260411_174347" },
+    { "id": "Ants_Hierarchical_Subset_SOM_field__n100_seed42_20260411_174347", "label": "Ants Hierarchical Subset (SOM field)_n100_seed42 (n=100, seed=42) — Ants_Hierarchical_Subset_SOM_field__n100_seed42_20260411_174347" },
+    { "id": "Ants_Landscape_STDP_n100_seed42_20260411_174347", "label": "Ants Landscape STDP_n100_seed42 (n=100, seed=42) — Ants_Landscape_STDP_n100_seed42_20260411_174347" },
+    { "id": "Knot_Untwist_2-opt_crossings__n100_seed42_20260411_174347", "label": "Knot Untwist (2-opt crossings)_n100_seed42 (n=100, seed=42) — Knot_Untwist_2-opt_crossings__n100_seed42_20260411_174347" },
+    { "id": "Artistic_Bee_Hive_reconceived_v1__n100_seed42_20260411_174347", "label": "Artistic Bee Hive (reconceived v1)_n100_seed42 (n=100, seed=42) — Artistic_Bee_Hive_reconceived_v1__n100_seed42_20260411_174347" },
+    { "id": "Artistic_Bee_Hive_reconceived_v2__n100_seed42_20260411_174347", "label": "Artistic Bee Hive (reconceived v2)_n100_seed42 (n=100, seed=42) — Artistic_Bee_Hive_reconceived_v2__n100_seed42_20260411_174347" },
+    { "id": "Artistic_Bee_Hive_reconceived_v3__n100_seed42_20260411_174350", "label": "Artistic Bee Hive (reconceived v3)_n100_seed42 (n=100, seed=42) — Artistic_Bee_Hive_reconceived_v3__n100_seed42_20260411_174350" }
+  ]
+}

@@ -1,0 +1,99 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+	<groupId>THE</groupId>
+	<artifactId>ACOSOM</artifactId>
+	<version>0.0.1-SNAPSHOT</version>
+<properties>
+  <maven.compiler.release>17</maven.compiler.release>
+
+  <!-- Use ONE JavaFX version everywhere -->
+  <javafx.version>21</javafx.version>
+
+  <!-- Use ONE main-class property everywhere -->
+  <app.name>BenchAll</app.name>
+  <app.mainClass>uiafterdark.BenchAllFxAppCSS</app.mainClass>
+
+  <!-- Use forward slashes; escape backslashes if you insist on them -->
+  <javafx.jmods.dir>C:/dev/javafx-jmods-21</javafx.jmods.dir>
+</properties>
+
+	<dependencies>
+		<dependency>
+			<groupId>org.jfree</groupId>
+			<artifactId>jfreechart</artifactId>
+			<version>1.5.3</version>
+		</dependency>
+
+		<dependency>
+			<groupId>com.github.librepdf</groupId>
+			<artifactId>openpdf</artifactId>
+			<version>1.3.30</version>
+		</dependency>
+		<dependency>
+			<groupId>org.openjfx</groupId>
+			<artifactId>javafx-controls</artifactId>
+			<version>21</version>
+		</dependency>
+		<dependency>
+			<groupId>org.openjfx</groupId>
+			<artifactId>javafx-graphics</artifactId>
+			<version>21</version>
+		</dependency>
+		<dependency>
+			<groupId>org.openjfx</groupId>
+			<artifactId>javafx-base</artifactId>
+			<version>21</version>
+		</dependency>
+
+		<dependency>
+			<groupId>org.openjfx</groupId>
+			<artifactId>javafx-fxml</artifactId>
+			<version>21</version>
+		</dependency>
+
+		<dependency>
+			<groupId>org.openjfx</groupId>
+			<artifactId>javafx-media</artifactId>
+			<version>21</version>
+		</dependency>
+	</dependencies>
+
+<build>
+  <plugins>
+
+    <!-- Lets you run during dev: mvn javafx:run -->
+    <plugin>
+      <groupId>org.openjfx</groupId>
+      <artifactId>javafx-maven-plugin</artifactId>
+      <version>0.0.8</version>
+      <configuration>
+        <mainClass>${app.mainClass}</mainClass>
+      </configuration>
+    </plugin>
+
+<plugin>
+  <groupId>org.apache.maven.plugins</groupId>
+  <artifactId>maven-jlink-plugin</artifactId>
+  <version>3.1.0</version>
+  <executions>
+    <execution>
+      <goals>
+        <goal>jlink</goal>
+      </goals>
+      <configuration>
+        <outputDirectory>${project.build.directory}/custom-runtime</outputDirectory>
+        <addModules>java.base,javafx.controls,javafx.fxml,javafx.media,javafx.base,javafx.graphics</addModules>
+        <launcher>
+          <name>MidnightManuscript</name>
+          <mainClass>${app.mainClass}</mainClass>
+        </launcher>
+      </configuration>
+    </execution>
+  </executions>
+</plugin>
+
+  </plugins>
+</build>
+</project>
